@@ -1,0 +1,5 @@
+{
+  "homePage": "http://localhost:5173",
+  "loginPage": "http://localhost:5173/login",
+  "adminPage": "http://localhost:5173/admin"
+}

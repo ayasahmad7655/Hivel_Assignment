@@ -1,0 +1,31 @@
+{
+  "generic_input_id": "//input[@id='NAMING_PARAM']",
+  "generic_input_type": "//input[@type='NAMING_PARAM']",
+  "generic_h1_text": "//h1[text()='NAMING_PARAM']",
+  "generic_h2_text": "//h2[text()='NAMING_PARAM']",
+  "generic_button_text": "//button[text()='NAMING_PARAM']",
+  "generic_label_text": "//label[text()='NAMING_PARAM']",
+  "generic_button_type": "//button[@type='NAMING_PARAM']",
+  "generic_button_title": "//button[@title='NAMING_PARAM']",
+  "generic_span_text": "//span[text()='NAMING_PARAM']",
+  "generic_textarea_id": "//textarea[@id='NAMING_PARAM']",
+  "generic_div_class": "//div[contains(@class, 'NAMING_PARAM')]",
+  "generic_dov_role": "//div[@role='NAMING_PARAM']",
+  "generic_li_text": "//li[text()='NAMING_PARAM']",
+  "generic_p_text": "//p[text()='NAMING_PARAM']",
+  "generic_input_placeholder": "//input[@placeholder='NAMING_PARAM']",
+
+
+  "post_viewbutton":"//td[text()='NAMING_PARAM']/parent::tr/td[last()]//button[@title='View']",
+  "post_editbutton":"//td[text()='NAMING_PARAM']/parent::tr/td[last()]//button[@title='Edit']",
+  "post_deletebutton":"//td[text()='NAMING_PARAM']/parent::tr/td[last()]//button[@title='Delete']",
+
+
+  "Particular_PostView_Category":"//h2[text()='NAMING_PARAM']/parent::div[1]/child::div[1]//span",
+  "Particular_PostView_Summary":"//h2[text()='NAMING_PARAM']/parent::div[1]//p",
+  "Particular_PostView_Readmore":"//h2[text()='NAMING_PARAM']/parent::div/following-sibling::div[1]//button[1]",
+
+
+  "read_tag":"//div[contains(@class,'MuiChip-root') and span[text()='Read']]",
+  "all_blog_category":"//div[contains(@class,'MuiGrid-item')]//div[contains(@class,'MuiBox-root')]//span[contains(@class,'MuiChip-label')]"
+}
