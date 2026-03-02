@@ -1,64 +1,91 @@
 import { test, expect } from '@playwright/test';
+import SauceDemoPage from '../../pages/saucedemo.js';
 import { resolver } from '../../utils/replace.js';
-import HomePage from '../../pages/homepage.js';
 
+const VALID_USER = 'standard_user';
+const VALID_PASS = 'secret_sauce';
 
+// ══════════════════════════════════════════════════════════════════════════════
+// Authentication
+// ══════════════════════════════════════════════════════════════════════════════
 
+test.describe('Authentication', () => {
 
-test.describe.parallel('Verify the Login and Register Functions work', () => {
+  /**
+   * Scenario 1 – Valid login navigates to inventory page.
+   */
+  test('Scenario 1 – Login with valid credentials navigates to inventory page', async ({ page }) => {
+    const saucedemo = new SauceDemoPage(page);
 
-  let page;
-  let context;
-  let homePage;
+    await saucedemo.login(VALID_USER, VALID_PASS);
 
-  test.beforeAll(async ({ browser }) => {
-    context = await browser.newContext();
-    page = await context.newPage();
-
-    homePage = new HomePage(page);
-    
-    await homePage.navigate('loginPage');
-    await homePage.page.waitForTimeout(2000);
+    await saucedemo.verifyInventoryPage();
   });
 
-  test('Verify login page loaded', async () => {
-    let adminPanelText= resolver("generic_h1_text", "Admin Panel");
-    await expect(homePage.page.locator(adminPanelText)).toBeVisible({timeout: 10000});
-    let loginButton= resolver("generic_button_type", "submit");
-    await expect(homePage.page.locator(loginButton)).toBeVisible({timeout: 10000});
+  /**
+   * Scenario 2 – Invalid credentials show error message.
+   */
+  test('Scenario 2 – Invalid login shows error message', async ({ page }) => {
+    const saucedemo = new SauceDemoPage(page);
+
+    await saucedemo.login('invalid_user', 'wrong_password');
+
+    await expect(page).toHaveURL('https://www.saucedemo.com/');
+    const errorText = await saucedemo.getLoginErrorMessage();
+    expect(errorText).toContain('Epic sadface: Username and password do not match any user in this service');
+    await expect(page.locator(resolver('generic_data_test', 'error'))).toBeVisible();
   });
 
-  test('Perform Login and validate success login', async () => {
-    let usernamefield= resolver("generic_input_id", ":r3:");
-    await homePage.page.locator(usernamefield).fill('admin');
-    let passwordfield= resolver("generic_input_id", ":r5:");
-    await homePage.page.locator(passwordfield).fill('admin123');
-    let loginButton= resolver("generic_button_type", "submit");
-    await homePage.page.locator(loginButton).click();
-    let blogManagementText= resolver("generic_h1_text", "Blog Management");
-    await expect(homePage.page.locator(blogManagementText)).toBeVisible({timeout: 10000});
+  /**
+   * Scenario 3 – Locked out user sees locked account error.
+   */
+  test('Scenario 3 – Locked out user sees locked account error', async ({ page }) => {
+    const saucedemo = new SauceDemoPage(page);
 
+    await saucedemo.login('locked_out_user', VALID_PASS);
+
+    await expect(page).toHaveURL('https://www.saucedemo.com/');
+    const errorText = await saucedemo.getLoginErrorMessage();
+    expect(errorText).toContain('Epic sadface: Sorry, this user has been locked out.');
   });
 
-  test('Perform Register and validate success Register', async () => {
-     const dateTimeString = new Date().toISOString().replace(/[:.]/g, "-");
-     const uniqueUsername = `Testuser1_${dateTimeString}`;     
-      let register= resolver("generic_button_text", "Register");
-    await homePage.page.locator(register).click();
-    await homePage.page.waitForTimeout(100);
-    let usernamefield= resolver("generic_input_id", ":r7:");
-    await homePage.page.locator(usernamefield).fill(uniqueUsername);
-    let passwordfield= resolver("generic_input_id", ":r9:");
-    await homePage.page.locator(passwordfield).fill('admin123');
-    let loginButton= resolver("generic_button_type", "submit");
-    await homePage.page.locator(loginButton).click();
-    let blogManagementText= resolver("generic_h1_text", "Blog Management");
-    await expect(homePage.page.locator(blogManagementText)).toBeVisible({timeout: 10000});
+  /**
+   * Scenario 4 – Empty username shows username required error.
+   */
+  test('Scenario 4 – Login with empty username shows required field error', async ({ page }) => {
+    const saucedemo = new SauceDemoPage(page);
+
+    await saucedemo.login('', VALID_PASS);
+
+    await expect(page).toHaveURL('https://www.saucedemo.com/');
+    const errorText = await saucedemo.getLoginErrorMessage();
+    expect(errorText).toContain('Epic sadface: Username is required');
   });
 
+  /**
+   * Scenario 5 – Empty password shows password required error.
+   */
+  test('Scenario 5 – Login with empty password shows required field error', async ({ page }) => {
+    const saucedemo = new SauceDemoPage(page);
 
-  test.afterAll(async () => {
-    await page.close();
-    await context.close();
+    await saucedemo.login(VALID_USER, '');
+
+    await expect(page).toHaveURL('https://www.saucedemo.com/');
+    const errorText = await saucedemo.getLoginErrorMessage();
+    expect(errorText).toContain('Epic sadface: Password is required');
   });
+
+  /**
+   * Scenario 6 – Both fields empty show username required error first.
+   */
+  test('Scenario 6 – Login with both fields empty shows username required error', async ({ page }) => {
+    const saucedemo = new SauceDemoPage(page);
+
+    await saucedemo.login('', '');
+
+    await expect(page).toHaveURL('https://www.saucedemo.com/');
+    const errorText = await saucedemo.getLoginErrorMessage();
+    expect(errorText).toContain('Epic sadface: Username is required');
+  });
+
 });

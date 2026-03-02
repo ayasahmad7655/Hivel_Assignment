@@ -1,5 +1,11 @@
 {
-  "homePage": "http://localhost:5173",
-  "loginPage": "http://localhost:5173/login",
-  "adminPage": "http://localhost:5173/admin"
+  "saucedemo_login": "https://www.saucedemo.com/",
+  "saucedemo_inventory": "https://www.saucedemo.com/inventory.html",
+  "saucedemo_cart": "https://www.saucedemo.com/cart.html",
+  "saucedemo_checkout_step1": "https://www.saucedemo.com/checkout-step-one.html",
+  "saucedemo_checkout_step2": "https://www.saucedemo.com/checkout-step-two.html",
+  "saucedemo_checkout_complete": "https://www.saucedemo.com/checkout-complete.html",
+
+  "reqres_base": "https://reqres.in",
+  "dummyjson_base": "https://dummyjson.com"
 }

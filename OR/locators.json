@@ -27,5 +27,11 @@
 
 
   "read_tag":"//div[contains(@class,'MuiChip-root') and span[text()='Read']]",
-  "all_blog_category":"//div[contains(@class,'MuiGrid-item')]//div[contains(@class,'MuiBox-root')]//span[contains(@class,'MuiChip-label')]"
+  "all_blog_category":"//div[contains(@class,'MuiGrid-item')]//div[contains(@class,'MuiBox-root')]//span[contains(@class,'MuiChip-label')]",
+
+  "generic_data_test": "[data-test='NAMING_PARAM']",
+
+  "sauce_add_to_cart": "[data-test='add-to-cart-NAMING_PARAM']",
+  "sauce_remove_from_cart": "[data-test='remove-NAMING_PARAM']",
+  "sauce_item_title_link": "[data-test='item-NAMING_PARAM-title-link']"
 }

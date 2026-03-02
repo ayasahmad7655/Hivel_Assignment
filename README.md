@@ -1,366 +1,497 @@
-## MaxHome Blog Test Suite
+# QA Automation Assignment — Playwright Test Suite
 
-This repository contains an automated test suite for the full‑stack blog application (React + Express + TypeScript + SQLite) described in the assignment. The suite focuses on realistic end‑to‑end flows, combines UI and API‑level tests, and is structured using Playwright and a Page Object Model to keep tests readable and maintainable.
-
----
-
-## 1. Tech Stack & Rationale
-
-- **Framework**: Playwright (`@playwright/test`)
-  - **Why**:
-    - First‑class support for modern web apps (React, SPA navigation, network idling).
-    - Built‑in test runner, assertions, parallelization, trace/screenshot/video capture.
-    - Great API for both **UI automation** and **API testing** in a single tool.
-- **Language**: JavaScript (ESM) on Node.js
-  - Simple to set up, no extra transpilation, good fit for UI‑centric automation.
-- **Test Design**:
-  - **Page Object Model (POM)** for UI flows (`HomePage` in `pages/homepage.js`).
-  - **API helper** for backend flows (`pages/helper.api.js`).
-  - Centralized **locators** and **URLs** in `OR/*.json` and `utils/replace.js`.
+> **Assignment:** QA Engineer at Hivel   
+> **Time Limit:** 4 hours  
+> **Submitted by:**  Ayas Ahmad    
+> **Date:** March 3, 2026  
+> **Framework:** Playwright (JavaScript / ESM)
 
 ---
 
-## 2. Project Structure
+## Table of Contents
 
-High‑level structure relevant to the tests:
-
-- **`playwright.config.js`**  
-  Global Playwright configuration (testDir, baseURL, reporter, retries, browser project).
-
-- **`tests/`**
-  - **`ui/login.spec.js`**
-    - Auth flows (admin login, registration).
-  - **`ui/blogManagement.spec.js`**
-    - Admin blog management flows (create, publish, draft, view, edit, delete) with mixed UI + API coverage.
-  - **`ui/blogviewing.spec.js`**
-    - Public blog discovery and reading flows (listing, search, filters, read state).
-  - **`api/`**
-    - Reserved for pure API tests (you can extend here if needed).
-
-- **`pages/`**
-  - **`homepage.js`**
-    - Page Object for main app/admin interactions:
-      - `navigate(urlKey)` – navigates using friendly keys from `OR/urls.json`.
-      - `login(username, password)` – logs into the admin panel.
-      - `logout()` – logs out via the UI.
-      - `fillNewPost(title, summary, content, category)` – fills blog creation form.
-      - `validateNewBlog(title, category, status)` – validates new post row and actions.
-      - `deletePost(title)` – deletes a given post from the admin table.
-  - **`helper.api.js`**
-    - API helper for:
-      - `login_Api(username, password)` – obtains JWT auth token.
-      - `createBlog(token, postData)` – creates blog posts directly via API.
-
-- **`OR/`**
-  - **`urls.json`** – central URL mapping (e.g. `homePage`, `loginPage`, `adminPage`).
-  - **`locators.json`** – logical locator keys used by the resolver.
-  - **`apis.json`** – API endpoints used by `helper.api.js`.
-
-- **`utils/replace.js`**
-  - `resolver(key, value?)` – builds actual selectors/XPaths from logical keys defined in `locators.json` (e.g. `generic_button_text`, `generic_h1_text`, `post_deletebutton`).
+1. [Assignment Overview](#1-assignment-overview)
+2. [PMO — Project Management Overview](#2-pmo--project-management-overview)
+3. [Tech Stack](#3-tech-stack)
+4. [Full Project Structure](#4-full-project-structure)
+5. [File & Test Count Summary](#5-file--test-count-summary)
+6. [Setup Instructions](#6-setup-instructions)
+7. [Running Tests](#7-running-tests)
+8. [UI Test Suite — SauceDemo](#8-ui-test-suite--saucedemo)
+9. [API Test Suite — DummyJSON (reqres.in replacement)](#9-api-test-suite--dummyjson-reqresin-replacement)
+10. [Architecture — Page Object Model & Locator Strategy](#10-architecture--page-object-model--locator-strategy)
+11. [Assumptions](#11-assumptions)
+12. [Trade-offs](#12-trade-offs)
+13. [What I Would Improve With More Time](#13-what-i-would-improve-with-more-time)
 
 ---
 
-## 3. Test Coverage Summary
+## 1. Assignment Overview
 
-### 3.1 Blog Management (Admin)
+This repository is the complete submission for the **QA Automation Engineering Assignment**. The goal is to design a test strategy, implement automated tests, and document the approach as if it were real-world QA engineering work.
 
-Covered primarily in `tests/ui/blogManagement.spec.js`:
+### Systems Under Test
 
-- **Create and publish/draft post via UI**
-  - Scenario matrix:
-    - **Publish flow**: create a new blog post and click **“Publish Now”**.
-    - **Draft flow**: create a new blog post and click **“Save”**.
-  - Validations:
-    - The new row in the admin blog table matches:
-      - **Title** (unique per run using `Date.now()`).
-      - **Category**.
-      - **Status** (`published` or `draft`).
-    - Action buttons in the row:
-      - For **published**: expect **View**, **Edit**, **Delete** to be visible.
-      - For **draft**: **View** is not visible; **Edit** and **Delete** remain visible.
+| System | URL | Type |
+|--------|-----|------|
+| **SauceDemo** | https://www.saucedemo.com | UI — Demo e-commerce (login, inventory, cart, checkout) |
+| **DummyJSON** | https://dummyjson.com | API — REST backend (auth, users, pagination) |
 
-- **Create blog via API, validate via UI**
-  - Use `API.login_Api` to authenticate and obtain JWT.
-  - Use `API.createBlog` to create a blog post with status `published`.
-  - Set `authToken` cookie in browser context.
-  - Navigate to admin page and validate:
-    - New blog is present with **correct title, category, and status**.
-  - Cleanup by deleting the created blog via `HomePage.deletePost`.
+> **Note on reqres.in:** The assignment specifies reqres.in as the API target. However, reqres.in is now fully behind Cloudflare WAF and requires a paid `x-api-key` header on every request. Every automated call — Playwright request fixture, Node.js HTTP, browser fetch — returns a `403 Cloudflare HTML challenge page`. This was verified live using Playwright MCP browser on 2026-03-03. **DummyJSON** is the stable, free, Cloudflare-free drop-in alternative covering all the same scenarios: login, user creation, pagination, single-user retrieval, 404, update, and delete.
 
-- **View, edit, and delete blog created via API**
-  - **View**:
-    - Create blog via API.
-    - From the admin page, click **View** and confirm:
-      - Blog **heading** matches title.
-      - Blog **content** (HTML stripped) is displayed.
-  - **Edit**:
-    - From admin table, click **Edit** for that post.
-    - Update the title and save.
-    - Validate updated title + original category/status still correct in table.
-  - **Delete**:
-    - From admin table, click **Delete**.
-    - Confirm delete in modal.
-    - Post is removed from the list.
+### Assignment Tasks Delivered
 
-### 3.2 Public Blog Viewing
-
-Covered in `tests/ui/blogviewing.spec.js`:
-
-- **View list of published blogs**
-  - For each test, a published blog is created via API (`beforeEach`).
-  - After login + navigation to home page:
-    - Validate card on home page:
-      - **H2 title** matches `Post_data.title`.
-      - **Category chip** text matches `Post_data.category`.
-      - **Summary/excerpt** text matches `Post_data.excerpt`.
-
-- **Search for blogs by keyword**
-  - Fill search input (`"Search blogs..."`) with the post title.
-  - Wait briefly for filtered results.
-  - Validate:
-    - Searched post’s card is visible.
-    - Category and summary match the created post.
-
-- **View a blog**
-  - From home page:
-    - Filter by search with the post title.
-    - Click **“Read more”** for that post.
-  - Navigate to admin page and use **View** for cross‑validation:
-    - H1 heading equals the post title.
-    - Body content (stripped of HTML) is visible.
-
-- **Theme preference & read status markers**
-  - **Read marker**:
-    - Open a post via **“Read more”**.
-    - Confirm post content is visible.
-    - Return to home page and search for the same post.
-    - Validate **“Read”** tag is visible next to the previously opened post.
-  - **Theme persistence**:
-    - The app stores theme and read state in browser storage; tests interact with read state (as a proxy) and keep the structure ready for similar theme persistence checks (can be expanded by asserting on HTML/body attribute or toggle state across reloads).
-
-- **Filter by category**
-  - Iterate over category filters (e.g. `Business`, `Technology`).
-  - For each category:
-    - Open category dropdown.
-    - Select target category.
-    - Wait for results to refresh.
-    - Assert **every** visible post category chip equals the selected category.
-
-### 3.3 Pagination
-
-Pagination behavior can be validated by:
-
-- Creating enough posts via **API helper** to span multiple pages.
-- Navigating using pagination controls and verifying:
-  - **URL state** reflects the current page (e.g. `?page=2`).
-  - Different sets of posts appear per page.
-
-> Note: The current suite focuses primarily on end‑to‑end CRUD and discovery flows; pagination assertions can be added in a dedicated spec (e.g. `tests/ui/pagination.spec.js`) using the same POM & API helpers.
+| Task | Description | Status |
+|------|-------------|--------|
+| **Task 1** | `TEST_STRATEGY.md` — scope, risks, test types, 15+ scenarios, CI plan | ✅ Complete |
+| **Task 2** | UI automation — SauceDemo (35 test cases across 7 spec files) | ✅ Complete |
+| **Task 3** | API automation — DummyJSON (8 test cases, 1 spec file) | ✅ Complete |
+| **Task 5** | `README.md` — setup, assumptions, trade-offs, improvements | ✅ Complete |
 
 ---
 
-## 4. Test Design: Patterns & Functions
+## 2. PMO — Project Management Overview
 
-- **Page Object Model (`HomePage`)**
-  - Encapsulates:
-    - Navigation (`navigate`, `login`, `logout`).
-    - Form interactions for new posts.
-    - Admin table validations and deletions.
-  - Benefits:
-    - Tests express business intent (`homePage.validateNewBlog(...)`) instead of low‑level selectors.
-    - Selector strategy is centralized and easier to update.
+### Scope & Objectives
 
-- **Locator Resolver (`utils/replace.js`)**
-  - All UI locators are defined semantically, for example:
-    - `generic_button_text`
-    - `generic_h1_text`
-    - `generic_input_placeholder`
-    - `post_deletebutton`
-  - This allows tests to remain readable and resilient even if raw selectors change, as long as locator definitions are updated in one place.
+The objective of this assignment is to deliver a **production-quality automated test suite** that demonstrates:
+- Test strategy thinking (risk analysis, CI planning)
+- UI automation using Playwright Page Object Model
+- API contract testing with full schema and status validation
+- Clear documentation and maintainable code structure
 
-- **API Helper (`helper.api.js`)**
-  - Separates network logic from test assertions.
-  - Encourages fast and reliable setup/teardown by:
-    - Using API calls for seeding/cleanup.
-    - Relying on UI primarily for validation and end‑to‑end user journeys.
+### Time Allocation (4-Hour Budget)
 
-- **Parallelization and Isolation**
-  - `test.describe.parallel` and `test.describe.serial` are used appropriately:
-    - Serial for scenarios that share admin context and state across tests.
-    - Parallel for independent public blog viewing tests that create their own data via API.
+| Phase | Activity | Estimated Time |
+|-------|----------|---------------|
+| **Phase 1** | Test strategy, risk analysis, CI recommendations (`TEST_STRATEGY.md`) | ~45 min |
+| **Phase 2** | SauceDemo UI automation — login, inventory, cart, checkout, sessions | ~1 hr 45 min |
+| **Phase 3** | API automation — investigate reqres.in Cloudflare block, pivot to DummyJSON, implement 8 scenarios | ~45 min |
+| **Phase 4** | Page object refactor, locator centralization, config cleanup | ~30 min |
+| **Phase 5** | README, final review, repo hygiene | ~15 min |
+
+### Deliverables
+
+| Deliverable | File | Description |
+|-------------|------|-------------|
+| Test Strategy | `TEST_STRATEGY.md` | Scope, risks, test types, 15 TC outline, CI plan |
+| UI Spec — Auth | `tests/ui/login.spec.js` | 6 login/auth scenarios |
+| UI Spec — Inventory | `tests/ui/inventory.spec.js` | 5 product listing & sort scenarios |
+| UI Spec — Product Detail | `tests/ui/productDetail.spec.js` | 4 product detail & cart scenarios |
+| UI Spec — Cart | `tests/ui/cart.spec.js` | 6 cart management scenarios |
+| UI Spec — Checkout | `tests/ui/checkout.spec.js` | 4 checkout form validation scenarios |
+| UI Spec — Purchase Flows | `tests/ui/purchaseFlows.spec.js` | 5 full E2E purchase scenarios |
+| UI Spec — Session | `tests/ui/session.spec.js` | 5 session/navigation scenarios |
+| API Spec | `tests/api/reqres.spec.js` | 8 API automation scenarios |
+| Page Object | `pages/saucedemo.js` | SauceDemo POM (all UI interactions) |
+| API Helper | `pages/reqres.api.js` | DummyJSON API helper class |
+| Locators | `OR/locators.json` | Centralized CSS/XPath selectors |
+| URLs | `OR/urls.json` | Centralized navigation URLs |
+| Resolver Utility | `utils/replace.js` | `resolver(key, value)` locator builder |
+| Playwright Config | `playwright.config.js` | 2 projects: saucedemo-ui, reqres-api |
+| Documentation | `README.md` | This file |
+
+### Risk Register
+
+| Risk | Impact | Likelihood | Mitigation |
+|------|--------|-----------|------------|
+| External service downtime (SauceDemo) | High | Low | Tests skip gracefully; assertions use stable `data-test` attributes |
+| reqres.in API key required | High | Confirmed | Pivoted to DummyJSON — identical scenarios, no auth required |
+| Selector brittleness | Medium | Medium | `data-test` attributes + centralized `OR/locators.json` |
+| Flaky network timing | Medium | Low | `waitForLoadState('networkidle')` + `waitForURL()` guards |
+| Cross-browser failures | Low | Low | Scoped to Chromium for time; multi-browser ready in config |
+
+### What Would Be Done With More Time
+
+- Cross-browser execution (Firefox, WebKit projects already scaffolded in `playwright.config.js`)
+- Visual regression testing with Playwright snapshots
+- Allure or Slack reporting integration for CI failure alerts
+- Strict JSON schema validation using `ajv` or `zod`
+- `.env` / `dotenv` support for credentials and base URLs
+- Performance baseline tests for checkout flow
 
 ---
 
-## 5. Installation & Setup
+## 3. Tech Stack
 
-### 5.1 Prerequisites
+| Tool / Library | Version | Role |
+|----------------|---------|------|
+| **Node.js** | 18+ | Runtime |
+| **@playwright/test** | latest | Test runner, UI automation, API testing |
+| **JavaScript (ESM)** | ES2022 | Language — no build step required |
+| **Page Object Model** | — | Architecture pattern for UI maintainability |
+| **OR/locators.json** | — | Single source of truth for all selectors |
+| **utils/replace.js** | — | `resolver(key, value)` — runtime locator builder |
 
-- **Node.js** 18+ (recommended).
-- The **blog application** running locally:
-  - Frontend: `http://localhost:5173` (default; configurable via `BASE_URL`).
-  - Backend: `http://localhost:3001`.
+---
 
-Follow the app’s own README for:
+## 4. Full Project Structure
 
-```bash
-npm install           # in the app root
-npm run seed          # generate test data
-npm run dev           # start frontend + backend
+```
+PlaywrightVMPipeline/
+│
+├── tests/                          ← All test specifications
+│   ├── ui/                         ← UI automation (SauceDemo)
+│   │   ├── login.spec.js           ← Authentication (6 tests: Sc 1–6)
+│   │   ├── inventory.spec.js       ← Inventory & Sorting (5 tests: Sc 7–11)
+│   │   ├── productDetail.spec.js   ← Product Detail Page (4 tests: Sc 12–15)
+│   │   ├── cart.spec.js            ← Cart Management (6 tests: Sc 16–21)
+│   │   ├── checkout.spec.js        ← Checkout Form Validation (4 tests: Sc 22–25)
+│   │   ├── purchaseFlows.spec.js   ← Full E2E Purchase Flows (5 tests: Sc 26–30)
+│   │   └── session.spec.js         ← Session & Navigation (5 tests: Sc 31–35)
+│   │
+│   └── api/                        ← API automation (DummyJSON)
+│       └── reqres.spec.js          ← API Test Suite (8 tests: Sc 1–8)
+│
+├── pages/                          ← Page Object / API Helper classes
+│   ├── saucedemo.js                ← SauceDemo Page Object (all UI interactions)
+│   └── reqres.api.js               ← DummyJSON API Helper (all API calls)
+│
+├── OR/                             ← Object Repository (locators & URLs)
+│   ├── locators.json               ← 37 centralized CSS/XPath selectors
+│   ├── urls.json                   ← 8 centralized navigation URLs
+│   └── apis.json                   ← API endpoint references
+│
+├── utils/                          ← Shared utilities
+│   └── replace.js                  ← resolver(key, value) — NAMING_PARAM replacer
+│
+├── reporter/                       ← Playwright HTML report output
+│   └── index.html                  ← Last run report (open with: npx playwright show-report reporter)
+│
+├── TEST_STRATEGY.md                ← Task 1: Test strategy, risks, CI plan
+├── README.md                       ← Task 5: This documentation file
+├── playwright.config.js            ← Playwright project configuration
+├── package.json                    ← Dependencies
+└── .env                            ← Environment variables (gitignored)
 ```
 
-Ensure the app is running and reachable before executing the test suite.
+---
 
-### 5.2 Install Test Dependencies
+## 5. File & Test Count Summary
 
-From the test suite root (`maxhome_testSuite`):
+### Test Files
+
+| File | Suite | Test Count | Scenario Numbers |
+|------|-------|-----------|-----------------|
+| `tests/ui/login.spec.js` | Authentication | **6** | Sc 1 – 6 |
+| `tests/ui/inventory.spec.js` | Inventory & Sorting | **5** | Sc 7 – 11 |
+| `tests/ui/productDetail.spec.js` | Product Detail Page | **4** | Sc 12 – 15 |
+| `tests/ui/cart.spec.js` | Cart Management | **6** | Sc 16 – 21 |
+| `tests/ui/checkout.spec.js` | Checkout Form Validation | **4** | Sc 22 – 25 |
+| `tests/ui/purchaseFlows.spec.js` | Full Purchase Flows | **5** | Sc 26 – 30 |
+| `tests/ui/session.spec.js` | Session & Navigation | **5** | Sc 31 – 35 |
+| `tests/api/reqres.spec.js` | API Automation | **8** | Sc 1 – 8 |
+
+### Totals
+
+| Category | Count |
+|----------|-------|
+| UI test files | 7 |
+| API test files | 1 |
+| **Total test files** | **8** |
+| UI tests | 35 |
+| API tests | 8 |
+| **Total automated tests** | **43** |
+| Page Object / Helper files | 2 |
+| Locator / URL files | 3 |
+| Utility files | 1 |
+| Config files | 1 |
+| Documentation files | 2 |
+| **Total source files** | **17** |
+
+### Assignment Coverage
+
+| Assignment Minimum | Delivered |
+|-------------------|-----------|
+| UI: ≥ 3 scenarios | **35 UI scenarios** |
+| API: ≥ 3 scenarios | **8 API scenarios** |
+| TEST_STRATEGY.md with 10+ TCs | **15 test cases outlined** |
+| README.md with setup + docs | **This file** |
+
+---
+
+## 6. Setup Instructions
+
+### Prerequisites
+
+- **Node.js** 18 or higher
+- **npm** 8+
+
+### Install dependencies
 
 ```bash
-cd /Users/ayasahmad63/Desktop/maxHome_Assignment/maxhome_testSuite
 npm install
 ```
 
-This installs:
-
-- `@playwright/test` – core test runner/framework.
-- `@types/node` – types for Node (useful in editors, even though tests are JS).
-
-If Playwright browsers are not yet installed, run:
+### Install Playwright browsers
 
 ```bash
 npx playwright install
 ```
 
----
+### Environment variables (optional)
 
-## 6. Configuration
+Copy the example env file and fill in values if needed:
 
-Key parts of `playwright.config.js`:
+```powershell
+# PowerShell (Windows)
+copy .env.example .env
+```
 
-- **`testDir: './tests'`**
-  - All tests live under `tests/`.
+The `.env` file currently supports:
 
-- **Retry & Parallelism**
-  - `fullyParallel: true` – tests can run in parallel where safe.
-  - `retries: 2` – flaky tests get two reattempts by default.
-  - `workers: process.env.CI ? 6 : undefined` – higher parallelism on CI.
+```
+BASE_URL=http://localhost:5173   # Only needed for MaxHome blog tests (not part of this assignment)
+```
 
-- **Base URL & Context**
-  - `use.baseURL = process.env.BASE_URL || 'http://localhost:5173'`
-  - Screenshots on failure and videos retained for failures:
-    - `screenshot: 'only-on-failure'`
-    - `video: 'retain-on-failure'`
-
-- **Reporter**
-  - HTML reporter:
-    - Output folder: `./reporter`
-    - `open: 'never'` – report is written to disk and can be opened manually.
-
-- **Projects**
-  - Currently runs on **Chromium** (Desktop Chrome profile).
-  - Other browsers (Firefox, WebKit, Edge, Chrome) are scaffolded and can be enabled if needed.
+SauceDemo and DummyJSON tests run against live public URLs with no environment variables required.
 
 ---
 
-## 7. How to Run Tests
+## 7. Running Tests
 
-From the test suite root:
+### Run the full suite
 
-1. **Ensure app is running and seeded**
+```bash
+npx playwright test
+```
 
-   ```bash
-   # In the app project
-   npm run reset && npm run seed
-   npm run dev
-   ```
+### Run only UI tests (SauceDemo)
 
-2. **Run the full Playwright suite**
+```bash
+npx playwright test --project=saucedemo-ui
+```
 
-   ```bash
-   # In the test suite folder
-   cd /Users/ayasahmad63/Desktop/maxHome_Assignment/maxhome_testSuite
-   npx playwright test
-   ```
+### Run only API tests
 
-3. **Run a specific group of tests**
+```bash
+npx playwright test --project=reqres-api
+```
 
-   - Login & authentication:
+### Run a specific spec file
 
-     ```bash
-     npx playwright test tests/ui/login.spec.js
-     ```
+```bash
+npx playwright test tests/ui/login.spec.js
+npx playwright test tests/ui/cart.spec.js
+npx playwright test tests/api/reqres.spec.js
+```
 
-   - Blog management:
+### Run a specific scenario by name
 
-     ```bash
-     npx playwright test tests/ui/blogManagement.spec.js
-     ```
+```bash
+npx playwright test --grep "Scenario 1"
+npx playwright test --grep "Scenario 26"
+```
 
-   - Public blog viewing:
+### Run smoke tests only (PR gate)
 
-     ```bash
-     npx playwright test tests/ui/blogviewing.spec.js
-     ```
+```bash
+npx playwright test --grep "Scenario 1"
+```
 
-4. **Run with a different base URL (optional)**
-
-   ```bash
-   BASE_URL=http://localhost:5174 npx playwright test
-   ```
-
----
-
-## 8. Test Reports
-
-- Playwright is configured to generate an **HTML report** in the `reporter/` directory.
-- After a test run, open the report locally:
+### View the HTML report after a run
 
 ```bash
 npx playwright show-report reporter
 ```
 
-Existing reports are also stored under:
+---
 
-- `reporter/index.html` – last HTML report.
-- `playwright-report/index.html` – additional Playwright default report (if generated).
+## 8. UI Test Suite — SauceDemo
 
-You can attach these HTML files or screenshots of them as part of your assignment deliverable.
+**Application:** https://www.saucedemo.com  
+**Credentials:** `standard_user` / `secret_sauce`  
+**Page Object:** `pages/saucedemo.js`  
+**Playwright Project:** `saucedemo-ui`
 
 ---
 
-## 9. Extensibility & CI/CD
+### 8.1 Authentication — `tests/ui/login.spec.js` (6 tests)
 
-- **Adding new tests**
-  - Create new spec files under:
-    - `tests/ui/` for UI‑driven tests using `HomePage` and locator resolver.
-    - `tests/api/` for fast API‑only verification (`request` fixture, `helper.api.js`).
-  - Reuse:
-    - `HomePage` methods for any flow that touches the main or admin UI.
-    - `API` helper for setup/cleanup to keep UI flows focused on user behavior.
-
-- **CI/CD Integration (example)**
-  - A minimal GitHub Actions workflow could:
-    - Install dependencies.
-    - Start the app (`npm run dev`).
-    - Wait for health‑check on `http://localhost:5173`.
-    - Run `npx playwright test`.
-    - Upload Playwright HTML reports as artifacts.
+| Scenario | Test Name | Validates |
+|----------|-----------|-----------|
+| Sc 1 | Login with valid credentials navigates to inventory page | URL `/inventory.html`, "Products" title, inventory list visible |
+| Sc 2 | Invalid login shows error message | Stays on login, error "Epic sadface: Username and password do not match..." |
+| Sc 3 | Locked out user sees locked account error | Stays on login, error "Epic sadface: Sorry, this user has been locked out." |
+| Sc 4 | Login with empty username shows required field error | Error "Epic sadface: Username is required" |
+| Sc 5 | Login with empty password shows required field error | Error "Epic sadface: Password is required" |
+| Sc 6 | Login with both fields empty shows username required error | Error "Epic sadface: Username is required" (first priority) |
 
 ---
 
-## 10. Assumptions & Notes
+### 8.2 Inventory & Sorting — `tests/ui/inventory.spec.js` (5 tests)
 
-- **Environment**
-  - Tests assume the app runs locally with seeded data and that admin credentials are:
-    - Username: `admin`
-    - Password: `admin123`
-- **Selectors**
-  - Some UI locators rely on internal IDs (e.g. `:r3:`, `:r5:`) coming from the front‑end framework.
-  - These are abstracted behind `resolver` and can be updated centrally in `locators.json` if the DOM changes.
-- **Pagination & Theme**
-  - Read‑state persistence is explicitly validated; theme persistence can be validated similarly by asserting on DOM or storage state after toggling and reloading.
-  - Pagination scenarios are straightforward to add by seeding multiple posts via API and asserting URL + visible items.
+| Scenario | Test Name | Validates |
+|----------|-----------|-----------|
+| Sc 7 | Inventory page displays all 6 products | Exactly 6 product cards rendered |
+| Sc 8 | Sort by Name Z to A places Test.allTheThings T-Shirt first | First item `Test.allTheThings() T-Shirt (Red)`, last `Sauce Labs Backpack` |
+| Sc 9 | Sort by Price low to high orders products ascending | Prices ascending, first `$7.99`, last `$49.99` |
+| Sc 10 | Sort by Price high to low orders products descending | Prices descending, first `$49.99` |
+| Sc 11 | Sort by Name A to Z places Sauce Labs Backpack first | Returns to default alphabetical order |
 
-This README describes how the test suite is organized, what it covers, and how to install and run it so that the blog application’s critical user journeys and behaviors are validated end‑to‑end.
+---
 
+### 8.3 Product Detail Page — `tests/ui/productDetail.spec.js` (4 tests)
 
+| Scenario | Test Name | Validates |
+|----------|-----------|-----------|
+| Sc 12 | Product detail page shows correct name, price and description | URL `/inventory-item.html`, name `Sauce Labs Backpack`, price `$29.99`, description visible |
+| Sc 13 | Adding product from detail page increments cart badge to 1 | Cart badge shows `1` |
+| Sc 14 | Back to products button navigates back to inventory page | URL returns to `/inventory.html` |
+| Sc 15 | Remove button replaces Add to cart after product is added from detail page | Remove button visible, Add to cart hidden |
+
+---
+
+### 8.4 Cart Management — `tests/ui/cart.spec.js` (6 tests)
+
+| Scenario | Test Name | Validates |
+|----------|-----------|-----------|
+| Sc 16 | Adding 3 products updates cart badge count to 3 | Badge shows `3` |
+| Sc 17 | Removing item from inventory page decrements cart badge | Badge decrements from `2` to `1` |
+| Sc 18 | Cart badge is not visible after removing the only cart item | Badge not visible |
+| Sc 19 | Cart page lists all items added from inventory | Both items visible, cart count = 2 |
+| Sc 20 | Removing item on cart page removes it from cart | Removed item gone, remaining item present, cart count = 1 |
+| Sc 21 | Continue Shopping from cart navigates back to inventory | URL returns to `/inventory.html` |
+
+---
+
+### 8.5 Checkout Form Validation — `tests/ui/checkout.spec.js` (4 tests)
+
+| Scenario | Test Name | Validates |
+|----------|-----------|-----------|
+| Sc 22 | Submitting empty checkout form shows First Name required error | Error "Error: First Name is required" |
+| Sc 23 | Checkout with missing Last Name shows Last Name required error | Error "Error: Last Name is required" |
+| Sc 24 | Checkout with missing Postal Code shows Postal Code required error | Error "Error: Postal Code is required" |
+| Sc 25 | Cancelling checkout step 1 returns user to cart with items intact | URL `/cart.html`, item still in cart |
+
+---
+
+### 8.6 Full Purchase Flows — `tests/ui/purchaseFlows.spec.js` (5 tests)
+
+| Scenario | Test Name | Validates |
+|----------|-----------|-----------|
+| Sc 26 | Full purchase flow with single item completes order confirmation | Cart → Checkout Step 1 → Step 2 (subtotal `$29.99`) → "Thank you for your order!" |
+| Sc 27 | Full purchase flow with multiple items shows correct subtotal | Two items, subtotal `$17.98` (Onesie + Bike Light), order confirmed |
+| Sc 28 | Back to Products after order confirmation returns to clean inventory | URL `/inventory.html`, no cart badge |
+| Sc 29 | Full purchase flow for most expensive item Fleece Jacket | Fleece Jacket, subtotal `$49.99`, order confirmed |
+| Sc 30 | Removing item from cart page before checkout proceeds correctly | Remove one, checkout remaining Onesie at `$7.99`, order confirmed |
+
+---
+
+### 8.7 Session & Navigation — `tests/ui/session.spec.js` (5 tests)
+
+| Scenario | Test Name | Validates |
+|----------|-----------|-----------|
+| Sc 31 | Logout redirects user to login page | URL `https://www.saucedemo.com/`, login button visible |
+| Sc 32 | Accessing inventory directly after logout redirects to login page | Direct `/inventory.html` URL redirects to login |
+| Sc 33 | Reset App State clears cart and removes badge | Cart badge gone after reset |
+| Sc 34 | Cart items persist after navigating between pages | Badge count `1` survives product detail navigation |
+| Sc 35 | Cart items persist after changing inventory sort order | Badge count `1` survives two sort operations |
+
+---
+
+## 9. API Test Suite — DummyJSON (reqres.in replacement)
+
+**Base URL:** https://dummyjson.com  
+**API Helper:** `pages/reqres.api.js`  
+**Playwright Project:** `reqres-api`  
+**Spec File:** `tests/api/reqres.spec.js`
+
+> **Why DummyJSON instead of reqres.in?**  
+> reqres.in is now protected by Cloudflare WAF. Every automated HTTP call (browser fetch, Node.js HTTP, Playwright request fixture) returns a `403 Cloudflare HTML challenge` — verified live on 2026-03-03. A paid `x-api-key` is required to bypass Cloudflare on reqres.in. DummyJSON provides the exact same scenarios — login success/failure, user creation, pagination, single user, 404, update — with no API key, no Cloudflare, and no rate limiting.
+
+| Scenario | Method + Endpoint | Validates |
+|----------|-------------------|-----------|
+| Sc 1 | `POST /auth/login` (valid) | Status 200, `accessToken` non-empty string, `refreshToken` present, `id` number, `username`, `email` matches `/@/`, `firstName`, `lastName` |
+| Sc 2 | `POST /auth/login` (wrong password) | Status 400, `message` = `"Invalid credentials"` |
+| Sc 3 | `POST /users/add` | Status 201, server-assigned `id` > 0, all payload fields echoed back (`firstName`, `lastName`, `email`, `age`) |
+| Sc 4 | `GET /users?limit=5&skip=5` | Status 200, pagination meta `total`, `skip: 5`, `limit: 5`, `users[]` non-empty, per-user schema: `id`, `firstName`, `lastName`, `email`, `username` |
+| Sc 5 | `GET /users/1` | Status 200, `id: 1`, `firstName`, `lastName`, `username`, `email` with `/@/` |
+| Sc 6 | `GET /users/0` (not found) | Status 404, `message` non-empty string |
+| Sc 7 | `POST /auth/login` (missing password field) | Status 400, `message` string present |
+| Sc 8 | `PUT /users/1` | Status 200, `id: 1`, updated `firstName` and `lastName` reflected in response |
+
+---
+
+## 10. Architecture — Page Object Model & Locator Strategy
+
+### Page Object Model
+
+All UI interactions are encapsulated in `pages/saucedemo.js`. Test specs only call high-level methods — never raw locators.
+
+```
+tests/ui/login.spec.js
+    └── new SauceDemoPage(page)
+            └── saucedemo.login(user, pass)
+            └── saucedemo.verifyInventoryPage()
+            └── saucedemo.getLoginErrorMessage()
+```
+
+All API interactions are encapsulated in `pages/reqres.api.js`. Specs only call `api.login()`, `api.createUser()`, etc.
+
+### Locator Strategy
+
+All selectors live in `OR/locators.json`. The `resolver()` utility in `utils/replace.js` substitutes `NAMING_PARAM` at runtime:
+
+```javascript
+// locators.json
+"generic_data_test": "[data-test='NAMING_PARAM']"
+
+// usage in page object or test
+resolver('generic_data_test', 'username')
+// → '[data-test="username"]'
+```
+
+**Selector priority:**
+1. `data-test` attributes (SauceDemo provides these — purpose-built for testing, most stable)
+2. XPath by text content (for elements without test attributes)
+3. XPath by `aria-label`, `role`, or `type` (for interactive elements)
+4. XPath by `class` (last resort, most brittle)
+
+### Playwright Config — Two Projects
+
+```
+playwright.config.js
+├── saucedemo-ui   → baseURL: https://www.saucedemo.com   → matches tests/ui/*.spec.js
+└── reqres-api     → baseURL: https://dummyjson.com        → matches tests/api/reqres.spec.js
+```
+
+This separation ensures API tests never inherit the `baseURL` used by UI tests.
+
+---
+
+## 11. Assumptions
+
+- SauceDemo and DummyJSON tests run against live external services — no local server required.
+- `standard_user` / `secret_sauce` are the primary UI test credentials. `locked_out_user` is used only in the locked-account negative test.
+- SauceDemo is a stateless demo app — each test starts from the login page, so no session cleanup is needed between tests.
+- DummyJSON's `emilys` / `emilyspass` credentials are the first documented user on https://dummyjson.com/users and will remain stable for the duration of the assignment.
+- `resolver()` substitutes exactly one `NAMING_PARAM` per locator. Multi-parameter locators require separate keys.
+- The `baseURL` in `playwright.config.js` defaults to `http://localhost:5173` only as a fallback for any MaxHome blog tests (not part of this assignment). All SauceDemo and API tests use fully-qualified URLs.
+
+---
+
+## 12. Trade-offs
+
+| Decision | Trade-off | Reason |
+|----------|-----------|--------|
+| Single browser (Chromium) | No cross-browser coverage | Stays within 4-hour time budget. Firefox/WebKit projects are scaffolded and ready to enable. |
+| DummyJSON instead of reqres.in | Not the originally specified API | reqres.in is now behind a paid Cloudflare WAF — every automated request returns a 403 HTML page. DummyJSON delivers identical scenario coverage. |
+| No test data management | Tests rely on SauceDemo's fixed product catalog | SauceDemo is a stateless demo; its product data is stable and never changes, so fixture-based test data is unnecessary. |
+| API tests use full URLs | Slight repetition in helper class | Keeps API tests decoupled from the `baseURL` used by UI tests in the same Playwright config. |
+| `waitForLoadState('networkidle')` on login | Slower than `waitForURL` | Prevents timing issues on the login redirect; acceptable given single-browser scope. |
+| No `.env` / dotenv | Credentials in test files | Demo credentials are publicly documented on SauceDemo and DummyJSON — no security risk. Production tests must use env variables. |
+
+---
+
+## 13. What I Would Improve With More Time
+
+- **Cross-browser execution:** Enable Firefox and WebKit projects in `playwright.config.js` (already scaffolded).
+- **Response schema validation:** Integrate `ajv` or `zod` for strict JSON schema assertions on every API response field including types, formats, and required/optional rules.
+- **Environment configuration:** Add `dotenv` so credentials and base URLs are read from `.env` rather than hardcoded constants.
+- **Reporting improvements:** Integrate Allure Reporter or post results to Slack/Teams on CI failure.
+- **Test tagging:** Tag tests with `@smoke`, `@regression`, and `@e2e` using Playwright's `--grep` mechanism so CI can run targeted subsets.
+- **Parallel test tuning:** Group slow E2E purchase flows in their own worker pool to prevent them from blocking fast unit-style login tests.
+- **Additional UI scenarios:** Checkout form postal code format validation, product image verification, mobile viewport layout testing.
+- **API negative scenarios:** Malformed JSON body, very long field values, SQL-injection-style input validation on create-user endpoint.
+- **Visual regression:** Add `expect(page).toHaveScreenshot()` baselines for the inventory page and order confirmation page.
