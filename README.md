@@ -229,24 +229,6 @@ npm install
 npx playwright install
 ```
 
-### Environment variables (optional)
-
-Copy the example env file and fill in values if needed:
-
-```powershell
-# PowerShell (Windows)
-copy .env.example .env
-```
-
-The `.env` file currently supports:
-
-```
-BASE_URL=http://localhost:5173   # Only needed for MaxHome blog tests (not part of this assignment)
-```
-
-SauceDemo and DummyJSON tests run against live public URLs with no environment variables required.
-
----
 
 ## 7. Running Tests
 
